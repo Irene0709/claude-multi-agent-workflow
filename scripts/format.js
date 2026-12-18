@@ -1,5 +1,5 @@
 // PostToolUse hook: run the project's own ESLint with --fix on the file Claude just wrote.
-// Exit 0: fixed or nothing to do. Exit 2: problems remain; stderr goes back to Claude.
+// Exit 0: fixed or nothing to do. Exit 2: problems remain or ESLint failed; stderr goes back to Claude.
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -32,6 +32,12 @@ process.stdin.on('end', () => {
   });
   if (run.status === 1) {
     process.stderr.write('ESLint fixed what it could. These problems remain:\n' + run.stdout);
+    process.exit(2);
+  }
+  if (run.status !== 0) {
+    // ESLint exit 2 (config or internal error), a signal, or a spawn failure.
+    const detail = run.error ? run.error.message : (run.stderr || run.stdout);
+    process.stderr.write(`ESLint failed (status ${run.status}):\n${detail}`);
     process.exit(2);
   }
   process.exit(0);
